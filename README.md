@@ -5,6 +5,8 @@
 original binary, a commented source file reconstructed from it, and a
 port to the browser.
 
+**Play it in your browser: https://elraro.github.io/canciondecuna/**
+
 | File | What it is |
 | --- | --- |
 | `CDECUNA.COM` | The original DOS program |
@@ -70,7 +72,8 @@ binary. The rebuild itself has not been tested here.
 
 ## The web port
 
-Open `index.html` in a browser. It plays the same 55 notes at the same
+Play it at https://elraro.github.io/canciondecuna/, or open
+`index.html` locally. It plays the same 55 notes at the same
 frequencies and tick lengths as the original. The notes light up on a
 piano roll as they play.
 
