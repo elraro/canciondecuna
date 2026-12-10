@@ -9,7 +9,7 @@ port to the browser.
 | --- | --- |
 | `CDECUNA.COM` | The original DOS program |
 | `CDECUNA.ASM` | Commented NASM source reconstructed from the binary |
-| `lullaby.html` | The same song as a web page, using the Web Audio API |
+| `index.html` | The same song as a web page, using the Web Audio API |
 
 ## How the original works
 
@@ -56,7 +56,7 @@ binary. The rebuild itself has not been tested here.
 
 ## The web port
 
-Open `lullaby.html` in a browser. It plays the same 55 notes at the same
+Open `index.html` in a browser. It plays the same 55 notes at the same
 frequencies and tick lengths as the original. The notes light up on a
 piano roll as they play.
 
