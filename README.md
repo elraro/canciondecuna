@@ -10,6 +10,8 @@ port to the browser.
 | `CDECUNA.COM` | The original DOS program |
 | `CDECUNA.ASM` | Commented NASM source reconstructed from the binary |
 | `index.html` | The same song as a web page, using the Web Audio API |
+| `CDECUNA.mp3` | A recording of the song as the PC speaker plays it |
+| `tools/make_mp3.py` | The script that made `CDECUNA.mp3` |
 
 ## How the original works
 
@@ -41,6 +43,18 @@ dosbox CDECUNA.COM
 ```
 
 Press any key to stop it.
+
+## Listening without DOS
+
+`CDECUNA.mp3` is the song rendered straight from the binary's note
+table, following the program's own loop: a square wave at
+`1193182 / divisor` Hz for each note, held for its number of 18.2 Hz
+clock ticks. The final 19.9 kHz entry is rendered as silence, since it
+is too high to hear. To make it again (needs `pip install lameenc`):
+
+```
+python tools/make_mp3.py CDECUNA.COM CDECUNA.mp3
+```
 
 ## Rebuilding from source
 
