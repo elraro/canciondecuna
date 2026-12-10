@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brahms lullaby player</title>
+<meta name="claude:search" content="A web player for Brahms' Lullaby, ported from a tiny DOS .COM program that played it on the PC speaker. Press play to hear the melody as a square-wave beeper or a soft music box while the notes light up on a starry piano roll. Includes speed, volume and loop controls and the original note table with timer divisors and clock ticks. A retro PC speaker music port and cradle song.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, tender: a bedtime song, hushed
+   IDEA a nursery night sky where the melody is a row of lit stars, like a music-box cylinder seen from above
+   PICTURE a full-width piano roll on a starfield; the note playing glows, a soft playhead moves across
+   COLOUR fixed night palette: deep violet ground, pale lilac ink, rose notes, moon-cream highlight
+   TYPE Nunito 800 for the title, Nunito for text
+   LAYOUT title and controls across the top, roll full width beneath; on a phone the roll splits into two lines */
+:root{color-scheme:dark;--bg:#1d1736;--sky:#251d45;--ink:#f1ebfb;--soft:#b9acd6;--rose:#ff9fc0;--moon:#ffefc2;--line:#3a3062}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,ui-rounded,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header .wrap{display:flex;flex-wrap:wrap;gap:20px 32px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:0;text-wrap:balance}
+.sub{margin:8px 0 0;color:var(--soft);max-width:52ch}
+.sub code{color:var(--ink);font-family:inherit;font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+button,select{font:inherit;color:var(--ink)}
+#play{width:64px;height:64px;border-radius:50%;border:0;background:var(--moon);color:#2a1f45;cursor:pointer;display:grid;place-items:center;box-shadow:0 0 0 6px color-mix(in srgb,var(--moon) 18%,transparent)}
+#play:hover{background:#fff6dc}
+#play:focus-visible,.seg button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
+#play svg{width:26px;height:26px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--sky)}
+.seg button{border:0;background:none;border-radius:999px;padding:8px 16px;min-height:40px;cursor:pointer;color:var(--soft);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--rose);color:#2a1f45}
+label.r{display:flex;flex-direction:column;font-size:13px;color:var(--soft);gap:2px}
+label.r span b{color:var(--ink);font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;width:120px;height:28px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--rose);margin-top:-7px;border:0}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--rose);border:0}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--soft);font-weight:600}
+.chk input{width:18px;height:18px;accent-color:var(--rose)}
+.roll{padding-top:0}
+.fig{position:relative;height:clamp(300px,42vw,440px);border-radius:18px;overflow:hidden;background:radial-gradient(120% 90% at 85% 0%,#3a2d6b 0%,var(--sky) 55%,#1a1430 100%);cursor:pointer}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.status{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;color:var(--soft);font-size:15px}
+.status b{color:var(--ink);font-weight:600;white-space:nowrap}
+.hint{margin-left:auto;font-size:13px}
+.how{background:var(--sky)}
+h2{font-size:24px;line-height:1.15;margin:0 0 18px;font-weight:800}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px 36px}
+.cols h3{margin:0 0 4px;font-size:17px;color:var(--moon)}
+.cols p{margin:0;color:var(--soft);max-width:60ch}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{color:var(--soft);font-weight:600}
+th:nth-child(2),td:nth-child(2){text-align:left}
+tr.on td{color:var(--rose)}
+footer{color:var(--soft);font-size:13px}
+@media(max-width:600px){#play{width:56px;height:56px}.hint{display:none}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div>
+      <h1>Brahms' lullaby</h1>
+      <p class="sub">A port of <code>CDECUNA.COM</code>, a 306-byte DOS program that played this on the PC speaker. Same notes, same pitches, same clock.</p>
+    </div>
+    <div class="ctl">
+      <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="ico" fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg></button>
+      <div class="seg" role="group" aria-label="Sound">
+        <button id="v-pc" aria-pressed="true">PC speaker</button>
+        <button id="v-box" aria-pressed="false">Music box</button>
+      </div>
+      <label class="r" for="speed"><span>Speed <b id="speedv">1×</b></span><input id="speed" type="range" min="0.5" max="1.5" step="0.05" value="1"></label>
+      <label class="r" for="vol"><span>Volume <b id="volv">60%</b></span><input id="vol" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+      <label class="chk"><input id="loop" type="checkbox"> Loop</label>
+    </div>
+  </div>
+</header>
+
+<section class="band roll">
+  <div class="wrap">
+    <div class="fig" id="fig" role="img" aria-label="Piano roll of the lullaby's 54 notes, from C5 to C6. Click a note to play from there."><canvas id="cv"></canvas></div>
+    <div class="status" aria-live="off"><span id="st">Ready: 54 notes, about 39 seconds.</span><span class="hint">Space plays or stops. Click a note to start there.</span></div>
+  </div>
+</section>
+
+<section class="band how">
+  <div class="wrap">
+    <h2>How the port matches the original</h2>
+    <div class="cols">
+      <div><h3>Pitch</h3><p>The DOS program loads a divisor into timer channel 2, and the speaker sounds at 1,193,182 ÷ divisor Hz. Here an oscillator plays exactly that frequency, so E5 is 659.9 Hz, slightly sharp, just like the original.</p></div>
+      <div><h3>Timing</h3><p>Each note lasts a number of BIOS clock ticks, at 18.2 per second: 7 ticks for an eighth note, 14 for a quarter, 28 for a half. At 1× speed this page uses the same tick length.</p></div>
+      <div><h3>The ending</h3><p>The last entry plays 19,886 Hz for 28 ticks, too high to hear, so the song ends on a pause. In the DOS version any key stopped it between notes. Here, Space or Esc does.</p></div>
+    </div>
+    <details>
+      <summary>Note table from the .COM file (55 entries)</summary>
+      <div class="scroll"><table><thead><tr><th>#</th><th>Note</th><th>Divisor</th><th>Hz</th><th>Ticks</th><th>Seconds</th></tr></thead><tbody id="tb"></tbody></table></div>
+    </details>
+  </div>
+</section>
+<footer class="band"><div class="wrap">Ported from the disassembly of CDECUNA.COM. Johannes Brahms, Wiegenlied, Op. 49 No. 4 (1868).</div></footer>
+
+<script>
+{
+const DIV={C5:0x8E5,D5:0x7ED,E5:0x710,F5:0x6A9,G5:0x5F2,A5:0x54C,B5:0x4B8,C6:0x473,REST:0x3C};
+const LANE={C5:0,D5:1,E5:2,F5:3,G5:4,A5:5,B5:6,C6:7};
+const SRC="E5:7 E5:7 G5:28 E5:7 E5:7 G5:28 E5:7 G5:7 C6:14 B5:21 A5:7 A5:14 G5:14 D5:7 E5:7 F5:14 D5:14 D5:7 E5:7 F5:28 D5:7 F5:7 B5:7 A5:7 G5:14 B5:14 C6:28 C5:7 C5:7 C6:28 A5:7 F5:7 G5:28 E5:7 C5:7 F5:14 G5:14 A5:14 E5:14 G5:14 C5:7 C5:7 C6:28 A5:7 F5:7 G5:28 E5:7 C5:7 F5:14 G5:7 F5:7 E5:14 D5:14 C5:28 REST:28";
+const PIT=1193182,TICK=1/18.2065,SPLIT=27;
+let acc=0;
+const song=SRC.split(' ').map((s,i)=>{const [n,d]=s.split(':');const o={i,n,div:DIV[n],hz:PIT/DIV[n],d:+d,t:acc,rest:n==='REST'};acc+=o.d;return o});
+const TOTAL=acc;
+const $=id=>document.getElementById(id);
+const cv=$('cv'),fig=$('fig'),g=cv.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* note table */
+$('tb').innerHTML=song.map(o=>`<tr id="r${o.i}"><td>${o.i+1}</td><td>${o.rest?'Silence (ultrasonic)':o.n}</td><td>${o.div.toString(16).toUpperCase().padStart(4,'0')}h</td><td>${o.hz.toFixed(1)}</td><td>${o.d}</td><td>${(o.d*TICK).toFixed(2)}</td></tr>`).join('');
+
+/* stars, seeded */
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const stars=Array.from({length:90},()=>({x:rnd(),y:rnd(),r:rnd()*1.3+.3,a:rnd()*.5+.2}));
+
+let voice='pc',speed=1,ctx=null,master=null,nodes=[],playing=false,t0=0,startTick=0,cur=-1,rects=[],raf=0;
+const tickSec=()=>TICK/speed;
+const nowTick=()=>playing?startTick+(ctx.currentTime-t0)/tickSec():(cur>=0?song[cur].t:-1);
+
+function draw(){
+  const dpr=devicePixelRatio||1,W=fig.clientWidth,H=fig.clientHeight;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  for(const s of stars){g.fillStyle=`rgba(255,239,194,${s.a})`;g.beginPath();g.arc(s.x*W,s.y*H,s.r,0,7);g.fill()}
+  const rows=W<700?[[0,SPLIT],[SPLIT,song.length]]:[[0,song.length]];
+  const L=W<520?34:46,R=18,T=18,B=18,gap=22;
+  const rh=(H-T-B-gap*(rows.length-1))/rows.length,lane=rh/8;
+  const tk=nowTick();rects=[];
+  rows.forEach(([a,b],ri)=>{
+    const top=T+ri*(rh+gap),t1=song[a].t,t2=song[b-1].t+song[b-1].d,sx=(W-L-R)/(t2-t1);
+    g.font='600 13px Nunito,system-ui,sans-serif';g.textBaseline='middle';g.textAlign='right';
+    Object.entries(LANE).forEach(([n,p])=>{
+      const y=top+(7.5-p)*lane;
+      g.fillStyle='rgba(185,172,214,.75)';if(W>=520||p%2===0)g.fillText(n,L-8,y);
+      g.strokeStyle='rgba(185,172,214,.09)';g.lineWidth=1;g.beginPath();g.moveTo(L,Math.round(y)+.5);g.lineTo(W-R,Math.round(y)+.5);g.stroke();
+    });
+    for(let i=a;i<b;i++){
+      const o=song[i];if(o.rest)continue;
+      const x=L+(o.t-t1)*sx,w=Math.max(3,o.d*sx-3),h=Math.max(6,lane*.62),y=top+(7.5-LANE[o.n])*lane-h/2;
+      rects.push({i,x,y:top,w:o.d*sx,h:rh});
+      const on=i===cur&&playing,past=tk>=o.t+o.d;
+      g.save();
+      if(on){g.shadowColor='#ffefc2';g.shadowBlur=reduce?8:22}
+      g.fillStyle=on?'#ffefc2':past?'rgba(255,159,192,.95)':'rgba(214,196,255,.38)';
+      g.beginPath();g.roundRect(x,y,w,h,h/2);g.fill();g.restore();
+    }
+    if(tk>=t1&&tk<t2&&tk>=0){
+      const x=L+(tk-t1)*sx;g.strokeStyle='rgba(255,239,194,.55)';g.lineWidth=2;g.beginPath();g.moveTo(x,top);g.lineTo(x,top+rh);g.stroke();
+    }
+  });
+}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+
+function setStatus(){
+  const o=song[cur];
+  if(!o){$('st').textContent='Ready: 54 notes, about '+Math.round(TOTAL*tickSec())+' seconds.';return}
+  $('st').innerHTML=o.rest?`<b>End pause</b> 19,886 Hz, too high to hear`:`Note <b>${o.i+1} of 54</b> · <b>${o.n}</b> · <b>${o.hz.toFixed(1)} Hz</b> · divisor <b>${o.div.toString(16).toUpperCase()}h</b> · <b>${o.d} ticks</b>`;
+  document.querySelectorAll('tr.on').forEach(r=>r.classList.remove('on'));$('r'+cur)?.classList.add('on');
+}
+
+function voiceNote(o,at,len){
+  if(o.rest)return;
+  const osc=ctx.createOscillator(),env=ctx.createGain();
+  osc.frequency.value=o.hz;osc.connect(env);env.connect(master);
+  if(voice==='pc'){
+    osc.type='square';env.gain.setValueAtTime(0,at);env.gain.linearRampToValueAtTime(.09,at+.003);
+    env.gain.setValueAtTime(.09,at+len-.004);env.gain.linearRampToValueAtTime(0,at+len);osc.start(at);osc.stop(at+len+.01);nodes.push(osc);
+  }else{
+    const o2=ctx.createOscillator(),e2=ctx.createGain(),ring=Math.max(len,1.4);
+    osc.type='sine';o2.type='sine';o2.frequency.value=o.hz*4;o2.connect(e2);e2.connect(master);
+    env.gain.setValueAtTime(0,at);env.gain.linearRampToValueAtTime(.32,at+.004);env.gain.exponentialRampToValueAtTime(.001,at+ring);
+    e2.gain.setValueAtTime(0,at);e2.gain.linearRampToValueAtTime(.05,at+.002);e2.gain.exponentialRampToValueAtTime(.001,at+.35);
+    osc.start(at);o2.start(at);osc.stop(at+ring);o2.stop(at+.4);nodes.push(osc,o2);
+  }
+}
+
+function stopAudio(){nodes.forEach(n=>{try{n.stop()}catch(e){}});nodes=[]}
+function setIcon(){$('ico').setAttribute('d',playing?'M6 5h4v14H6zM14 5h4v14h-4z':'M7 4.5v15l13-7.5z');$('play').setAttribute('aria-label',playing?'Stop':'Play')}
+
+async function play(from){
+  try{
+    ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+    if(!master){master=ctx.createGain();master.gain.value=+$('vol').value;master.connect(ctx.destination)}
+    await ctx.resume();
+  }catch(e){$('st').textContent='This browser blocked audio. Click Play again.';return}
+  stopAudio();
+  t0=ctx.currentTime+.06;startTick=song[from].t;
+  for(let i=from;i<song.length;i++){const o=song[i];voiceNote(o,t0+(o.t-startTick)*tickSec(),o.d*tickSec())}
+  playing=true;cur=from;setIcon();setStatus();cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
+}
+function stop(){playing=false;stopAudio();cancelAnimationFrame(raf);setIcon();draw()}
+
+function tick(){
+  if(!playing)return;
+  const tk=nowTick();
+  if(tk>=TOTAL){if($('loop').checked){play(0);return}stop();cur=-1;setStatus();draw();return}
+  let i=cur;while(i<song.length-1&&tk>=song[i+1].t)i++;
+  if(i!==cur){cur=i;setStatus()}
+  draw();raf=requestAnimationFrame(tick);
+}
+
+$('play').addEventListener('click',()=>playing?stop():play(cur>=0&&cur<song.length-1?cur:0));
+fig.addEventListener('click',e=>{
+  const b=fig.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
+  const hit=rects.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h);
+  if(hit)play(hit.i);
+});
+function setVoice(v){voice=v;$('v-pc').setAttribute('aria-pressed',v==='pc');$('v-box').setAttribute('aria-pressed',v==='box');if(playing)play(cur)}
+$('v-pc').addEventListener('click',()=>setVoice('pc'));
+$('v-box').addEventListener('click',()=>setVoice('box'));
+$('speed').addEventListener('input',e=>{speed=+e.target.value;$('speedv').textContent=speed.toFixed(2).replace(/\.?0+$/,'')+'×';if(playing)play(cur);else setStatus()});
+$('vol').addEventListener('input',e=>{$('volv').textContent=Math.round(e.target.value*100)+'%';if(master)master.gain.setTargetAtTime(+e.target.value,ctx.currentTime,.02)});
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('button,input,select,summary'))return;
+  if(e.code==='Space'){e.preventDefault();$('play').click()}
+  else if(e.key==='Escape'&&playing)stop();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&playing&&e.target.closest('button,input,select,summary'))stop()});
+draw();
+}
+</script>
+</body>
+</html>
